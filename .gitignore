@@ -1,0 +1,11 @@
+.venv/
+.cache/
+models/
+outputs/
+web/frontend/node_modules/
+
+__pycache__/
+*.pyc
+
+# Local reference audio (keep samples text tracked)
+samples/reference.wav

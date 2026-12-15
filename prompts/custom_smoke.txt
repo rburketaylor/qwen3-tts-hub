@@ -1,0 +1,1 @@
+Testing one two three. This is a Qwen3 custom voice smoke test on an RTX 3090.

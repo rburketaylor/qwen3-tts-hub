@@ -1,0 +1,4 @@
+qwen-tts>=0.0.15
+soundfile>=0.12.1
+huggingface_hub[cli]>=0.30.0
+psutil>=5.9.8
