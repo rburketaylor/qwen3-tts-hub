@@ -31,7 +31,7 @@ export interface GenerateResponse {
 
 export interface BenchmarkResponse {
   ok: boolean;
-  summary: Record<string, number>;
+  summary: Record<string, number | string>;
   stdout: string;
 }
 
@@ -78,6 +78,7 @@ export interface DesignRequest {
 export interface CloneRequest {
   text: string;
   reference_audio_file: File;
+  model?: string;
   reference_text?: string;
   language?: string;
   dtype?: string;

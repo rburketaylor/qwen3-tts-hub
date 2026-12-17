@@ -36,7 +36,7 @@ sudo pacman -S --needed sox
 Optional env vars:
 
 - `PYTHON_BIN=python3.12` (default)
-- `TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124` (default CUDA wheel index)
+- `TORCH_INDEX_URL=https://download.pytorch.org/whl/cu128` (default CUDA wheel index)
 - `INSTALL_FLASH_ATTN=1` (default; set `0` to skip)
 
 You can copy values from `.env.example` into your shell if you want to override defaults.
@@ -84,13 +84,21 @@ Voice design:
 
 Voice clone (expects a local audio file):
 
+`samples/reference.wav` is not tracked (see `.gitignore`). Provide any short WAV
+recording of speech — for example, copy a generated clip from `outputs/` or
+record one yourself — before running clone:
+
 ```bash
+cp outputs/custom-smoke.wav samples/reference.wav
 ./scripts/run_in_env.sh python scripts/qwen_tts_hub.py clone \
   --text "$(cat prompts/clone_smoke.txt)" \
   --reference-audio samples/reference.wav \
   --reference-text "$(cat samples/reference.txt)" \
   --output outputs/clone-smoke.wav
 ```
+
+Adjust `--reference-text` (or omit it) to match the transcript of the reference
+clip you provide.
 
 ## 4) Benchmark
 
@@ -105,6 +113,11 @@ Voice clone (expects a local audio file):
 ```
 
 ## Make Targets
+
+The `speakers`, `smoke-*`, and `benchmark` targets expect local model snapshots
+under `models/`. Run the relevant download targets first (`make download-custom`,
+`make download-design`, and `make download-clone`); `make smoke-clone` also
+requires `samples/reference.wav` as described above.
 
 ```bash
 make setup

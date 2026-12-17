@@ -1,7 +1,4 @@
-import os
 from pathlib import Path
-from datetime import datetime
-from typing import Optional
 
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent.resolve()
@@ -37,7 +34,10 @@ def ensure_temp_dir():
 
 def save_temp_file(filename: str, content: bytes) -> Path:
     ensure_temp_dir()
-    temp_path = TEMP_UPLOADS_DIR / filename
+    safe_name = Path(filename).name
+    if not safe_name or safe_name in (".", ".."):
+        safe_name = "upload"
+    temp_path = TEMP_UPLOADS_DIR / safe_name
     temp_path.write_bytes(content)
     return temp_path
 

@@ -211,7 +211,7 @@ def main() -> int:
             errors.append(f"pypi:{pkg}:{exc}")
 
     # PyTorch wheel indexes for common CUDA tags.
-    for cuda_tag in ("cu124", "cu128"):
+    for cuda_tag in ("cu128", "cu130"):
         try:
             latest[f"torch_{cuda_tag}"] = pytorch_latest_wheel(cuda_tag, "torch", py_tag, platform_hint)
             latest[f"torchaudio_{cuda_tag}"] = pytorch_latest_wheel(cuda_tag, "torchaudio", py_tag, platform_hint)

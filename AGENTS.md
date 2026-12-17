@@ -17,7 +17,7 @@
 - `make probe`: verifies GPU/runtime state via the CLI.
 - `make smoke-custom`, `make smoke-design`, `make smoke-clone`: end-to-end generation checks (clone requires `samples/reference.wav` and SoX).
 - `make benchmark`: runs performance benchmark and writes `outputs/benchmark-summary.json`.
-- Web backend: `./scripts/run_in_env.sh python -m uvicorn web.backend.app:app --reload --port 8000`
+- Web backend: `./scripts/run_in_env.sh python -m uvicorn web.backend.app:app --reload --port 8001`
 - Web frontend: `cd web/frontend && npm install && npm run dev` (build: `npm run build`).
 
 ## Coding Style & Naming Conventions
@@ -29,11 +29,11 @@
 
 ## Testing Guidelines
 
-There is no dedicated unit-test suite in this repo. Treat `make probe` and the smoke targets as the primary regression checks, and use `make benchmark` when changing performance-sensitive paths (dtype/attention/IO).
+Fast backend tests live in `web/backend/tests/` (`python -m pytest web/backend/tests -q`, requires `pytest` and `httpx`). Treat `make probe` and the smoke targets as the primary end-to-end regression checks, and use `make benchmark` when changing performance-sensitive paths (dtype/attention/IO).
 
 ## Commit & Pull Request Guidelines
 
-This checkout does not include a `.git` directory, so commit-message conventions cannot be inferred here. If you use git for this repo, keep commits small and imperative (optionally `feat:`, `fix:`, `chore:`).
+Keep commits small and imperative (optionally `feat:`, `fix:`, `chore:`).
 
 For PRs, include:
 - Hardware/runtime notes (GPU, `--dtype`, attention implementation).

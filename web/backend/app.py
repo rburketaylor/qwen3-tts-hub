@@ -1,14 +1,16 @@
-import shutil
-import re
 import json
+import mimetypes
+import shutil
+import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, Response
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
+from fastapi.responses import FileResponse
 
-from .runner import run_cli, CliResult
+from .runner import run_cli
 from .schemas import (
     HealthResponse,
     ProbeResponse,
@@ -18,7 +20,6 @@ from .schemas import (
     DownloadResponse,
     GenerateCustomRequest,
     GenerateDesignRequest,
-    GenerateCloneRequest,
     BenchmarkRequest,
     GenerateResponse,
     BenchmarkResponse,
@@ -30,6 +31,35 @@ from . import files
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent.resolve()
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
+DEFAULT_MODEL_CUSTOM = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+DEFAULT_MODEL_DESIGN = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+DEFAULT_MODEL_CLONE = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+
+
+def resolve_model_arg(model: Optional[str], default: str) -> str:
+    """Prefer a local snapshot under models/ when one exists for an HF repo id."""
+    model_ref = model or default
+    path_ref = Path(model_ref).expanduser()
+    if not path_ref.exists() and "/" in model_ref:
+        candidate = PROJECT_ROOT / "models" / model_ref.split("/")[-1]
+        if candidate.is_dir():
+            return str(candidate)
+    return model_ref
+
+
+def validate_output_path(output: Optional[str]) -> Optional[str]:
+    if not output:
+        return None
+    outputs_root = files.OUTPUTS_DIR.resolve()
+    candidate = Path(output).expanduser()
+    if not candidate.is_absolute():
+        candidate = PROJECT_ROOT / candidate
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to(outputs_root)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Output path must be inside outputs/")
+    return str(resolved)
 
 
 def check_health() -> HealthResponse:
@@ -70,7 +100,7 @@ def parse_metrics(stdout: str) -> tuple[Optional[str], dict[str, float]]:
     return output_path, metrics
 
 
-def parse_benchmark_summary(stdout: str) -> dict[str, float]:
+def parse_benchmark_summary(stdout: str) -> dict[str, float | int | str]:
     try:
         start = stdout.rfind("{")
         end = stdout.rfind("}") + 1
@@ -115,9 +145,7 @@ def probe():
 
 @app.post("/api/speakers", response_model=SpeakersResponse)
 def speakers(req: SpeakersRequest):
-    args = ["list-speakers"]
-    if req.model:
-        args.extend(["--model", req.model])
+    args = ["list-speakers", "--model", resolve_model_arg(req.model, DEFAULT_MODEL_CUSTOM)]
 
     result = run_cli(args, timeout=300)
 
@@ -157,8 +185,7 @@ def download(req: DownloadRequest):
 @app.post("/api/generate/custom", response_model=GenerateResponse)
 def generate_custom(req: GenerateCustomRequest):
     args = ["custom", "--text", req.text]
-    if req.model:
-        args.extend(["--model", req.model])
+    args.extend(["--model", resolve_model_arg(req.model, DEFAULT_MODEL_CUSTOM)])
     if req.language:
         args.extend(["--language", req.language])
     if req.speaker:
@@ -173,8 +200,9 @@ def generate_custom(req: GenerateCustomRequest):
         args.extend(["--attn-implementation", req.attn_implementation])
     if req.max_new_tokens:
         args.extend(["--max-new-tokens", str(req.max_new_tokens)])
-    if req.output:
-        args.extend(["--output", req.output])
+    output = validate_output_path(req.output)
+    if output:
+        args.extend(["--output", output])
 
     result = run_cli(args, timeout=1200)
 
@@ -191,8 +219,7 @@ def generate_custom(req: GenerateCustomRequest):
 @app.post("/api/generate/design", response_model=GenerateResponse)
 def generate_design(req: GenerateDesignRequest):
     args = ["design", "--text", req.text, "--instruct", req.instruct]
-    if req.model:
-        args.extend(["--model", req.model])
+    args.extend(["--model", resolve_model_arg(req.model, DEFAULT_MODEL_DESIGN)])
     if req.language:
         args.extend(["--language", req.language])
     if req.dtype:
@@ -203,8 +230,9 @@ def generate_design(req: GenerateDesignRequest):
         args.extend(["--attn-implementation", req.attn_implementation])
     if req.max_new_tokens:
         args.extend(["--max-new-tokens", str(req.max_new_tokens)])
-    if req.output:
-        args.extend(["--output", req.output])
+    output = validate_output_path(req.output)
+    if output:
+        args.extend(["--output", output])
 
     result = run_cli(args, timeout=1200)
 
@@ -223,6 +251,7 @@ async def generate_clone(
     text: str = File(...),
     reference_audio_file: UploadFile = File(...),
     reference_text: Optional[str] = File(None),
+    model: Optional[str] = Form(None),
     language: str = File("English"),
     dtype: str = File("bf16"),
     device: str = File("auto"),
@@ -241,9 +270,8 @@ async def generate_clone(
 
     content = await reference_audio_file.read()
 
-    import uuid
-
-    safe_filename = f"{uuid.uuid4()}_{reference_audio_file.filename}"
+    original_name = Path(reference_audio_file.filename or "upload").name or "upload"
+    safe_filename = f"{uuid.uuid4()}_{original_name}"
     temp_path = files.save_temp_file(safe_filename, content)
 
     try:
@@ -253,6 +281,8 @@ async def generate_clone(
             text,
             "--reference-audio",
             str(temp_path),
+            "--model",
+            resolve_model_arg(model, DEFAULT_MODEL_CLONE),
             "--language",
             language,
             "--dtype",
@@ -266,8 +296,9 @@ async def generate_clone(
         ]
         if reference_text:
             args.extend(["--reference-text", reference_text])
-        if output:
-            args.extend(["--output", output])
+        output_path_arg = validate_output_path(output)
+        if output_path_arg:
+            args.extend(["--output", output_path_arg])
 
         result = run_cli(args, timeout=1200)
 
@@ -294,8 +325,7 @@ def benchmark(req: BenchmarkRequest):
         "--warmup",
         str(req.warmup),
     ]
-    if req.model:
-        args.extend(["--model", req.model])
+    args.extend(["--model", resolve_model_arg(req.model, DEFAULT_MODEL_CUSTOM)])
     if req.speaker:
         args.extend(["--speaker", req.speaker])
     if req.language:
@@ -348,7 +378,12 @@ def list_outputs():
 
 @app.get("/api/outputs/{path:path}")
 def get_output(path: str):
-    safe_path = files.OUTPUTS_DIR / path
+    outputs_root = files.OUTPUTS_DIR.resolve()
+    safe_path = (outputs_root / path).resolve()
+    try:
+        safe_path.relative_to(outputs_root)
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Path traversal denied")
 
     if not safe_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
@@ -356,23 +391,12 @@ def get_output(path: str):
     if not safe_path.is_file():
         raise HTTPException(status_code=400, detail="Not a file")
 
-    try:
-        safe_path.relative_to(files.OUTPUTS_DIR)
-    except ValueError:
-        raise HTTPException(status_code=403, detail="Path traversal denied")
-
-    def iterfile():
-        with open(safe_path, "rb") as f:
-            yield from f
-
-    import mimetypes
-
     content_type, _ = mimetypes.guess_type(str(safe_path))
     if content_type is None:
         content_type = "application/octet-stream"
 
-    return Response(
-        content=iterfile(),
+    return FileResponse(
+        path=safe_path,
         media_type=content_type,
         headers={
             "Accept-Ranges": "bytes",

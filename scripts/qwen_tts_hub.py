@@ -334,8 +334,6 @@ def run_clone(args: argparse.Namespace) -> int:
         pipeline.model.generate_voice_clone,
         text=args.text,
         language=args.language,
-        reference_audio_path=reference_path,
-        reference_text=args.reference_text,
         ref_audio=reference_path,
         ref_text=args.reference_text,
         processor=pipeline.processor,
@@ -509,9 +507,7 @@ def run_download(args: argparse.Namespace) -> int:
     snapshot_download(
         repo_id=model_id,
         local_dir=str(target_dir),
-        local_dir_use_symlinks=False,
         revision=args.revision,
-        resume_download=True,
         allow_patterns=args.allow_pattern if args.allow_pattern else None,
     )
     print("download_complete=true")

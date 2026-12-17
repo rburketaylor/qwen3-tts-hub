@@ -9,3 +9,5 @@ __pycache__/
 
 # Local reference audio (keep samples text tracked)
 samples/reference.wav
+
+web/frontend/dist/

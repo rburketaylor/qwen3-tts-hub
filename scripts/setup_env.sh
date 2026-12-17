@@ -46,12 +46,15 @@ if [ ! -d "${PROJECT_ROOT}/.venv" ]; then
 fi
 
 echo "Installing GPU-enabled PyTorch + torchaudio"
-TORCH_INDEX_URL="${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cu124}"
+TORCH_INDEX_URL="${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cu128}"
 uv pip install --python "${PROJECT_ROOT}/.venv/bin/python" --upgrade pip setuptools wheel
 uv pip install --python "${PROJECT_ROOT}/.venv/bin/python" --index-url "${TORCH_INDEX_URL}" torch torchaudio
 
 echo "Installing qwen-tts dependencies"
 uv pip install --python "${PROJECT_ROOT}/.venv/bin/python" -r "${PROJECT_ROOT}/requirements.txt"
+
+echo "Installing web backend dependencies"
+uv pip install --python "${PROJECT_ROOT}/.venv/bin/python" -r "${PROJECT_ROOT}/web/backend/requirements-web.txt"
 
 INSTALL_FLASH_ATTN="${INSTALL_FLASH_ATTN:-1}"
 if [ "${INSTALL_FLASH_ATTN}" = "1" ]; then

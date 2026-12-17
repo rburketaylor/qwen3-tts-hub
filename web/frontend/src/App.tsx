@@ -478,6 +478,7 @@ function DesignTab() {
 
 function CloneTab() {
   const [status, setStatus] = useState<RequestStatus>('idle');
+  const [model, setModel] = useState('Qwen/Qwen3-TTS-12Hz-1.7B-Base');
   const [text, setText] = useState('');
   const [language, setLanguage] = useState('English');
   const [referenceText, setReferenceText] = useState('');
@@ -492,6 +493,7 @@ function CloneTab() {
     
     const formData = new FormData();
     formData.append('text', text);
+    formData.append('model', model);
     formData.append('language', language);
     formData.append('reference_audio_file', file);
     if (referenceText) formData.append('reference_text', referenceText);
@@ -510,6 +512,11 @@ function CloneTab() {
     <div className="section">
       <h2>Generate Voice Clone</h2>
       
+      <div className="form-group">
+        <label>Model ID or local path</label>
+        <input value={model} onChange={e => setModel(e.target.value)} />
+      </div>
+
       <div className="form-group">
         <label>Reference Audio (wav, mp3, flac, m4a, ogg)</label>
         <input 

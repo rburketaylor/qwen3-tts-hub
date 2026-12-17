@@ -96,7 +96,7 @@ class GenerateResponse(BaseModel):
 
 class BenchmarkResponse(BaseModel):
     ok: bool
-    summary: dict[str, float] = {}
+    summary: dict[str, float | int | str] = {}
     stdout: str
 
 
